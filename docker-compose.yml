@@ -1,16 +1,16 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: trizen-postgres
+    container_name: framevault-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: trizen
-      POSTGRES_PASSWORD: trizen
-      POSTGRES_DB: trizen
+      POSTGRES_USER: framevault
+      POSTGRES_PASSWORD: framevault
+      POSTGRES_DB: framevault
     ports:
       - "5432:5432"
     volumes:
-      - trizen_pg_data:/var/data
+      - framevault_pg_data:/var/lib/postgresql/data
 
 volumes:
-  trizen_pg_data:
+  framevault_pg_data:

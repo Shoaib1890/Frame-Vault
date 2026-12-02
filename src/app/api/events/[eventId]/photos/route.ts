@@ -1,9 +1,5 @@
 import { getSessionFromRequest } from "@/lib/auth/session";
-import {
-  requireAuth,
-  requireEventAccess,
-  requireTeamMemberAssignment,
-} from "@/lib/authorization";
+import { requireAuth, requireEventAccess } from "@/lib/authorization";
 import {
   createdResponse,
   handleApiError,
@@ -16,7 +12,7 @@ import {
   savePhotoMetadata,
   cleanupFailedUpload,
 } from "@/server/services/photo.service";
-import { createSignedUploadParams } from "@/lib/cloudinary";
+import { createSignedUploadParams, getUploadFolder } from "@/lib/cloudinary";
 import { Role } from "@/generated/prisma/client";
 import { Errors } from "@/lib/api/errors";
 import { ZodError } from "zod";
@@ -31,7 +27,6 @@ export async function GET(request: Request, { params }: Params) {
 
     const url = new URL(request.url);
     if (url.searchParams.get("action") === "upload-signature") {
-      if (session.role !== Role.TEAM_MEMBER) throw Errors.forbidden();
       const uploadParams = createSignedUploadParams(eventId);
       return successResponse({ uploadParams });
     }
@@ -46,14 +41,12 @@ export async function GET(request: Request, { params }: Params) {
 export async function POST(request: Request, { params }: Params) {
   try {
     const session = await requireAuth(await getSessionFromRequest(request));
-    if (session.role !== Role.TEAM_MEMBER) throw Errors.forbidden();
-
     const { eventId } = await params;
-    await requireTeamMemberAssignment(eventId, session.userId);
+    await requireEventAccess(eventId, session);
 
     const body = await parseJsonBody(request, photoMetadataSchema);
 
-    if (!body.publicId.includes(`trizen/events/${eventId}`)) {
+    if (!body.publicId.includes(getUploadFolder(eventId))) {
       throw Errors.badRequest("Invalid upload for this event.");
     }
 
@@ -66,6 +59,7 @@ export async function POST(request: Request, { params }: Params) {
         publicId: body.publicId,
         mimeType: body.mimeType,
         fileSize: body.fileSize,
+        selected: session.role === Role.ADMIN,
       });
       return createdResponse({ photo });
     } catch (error) {

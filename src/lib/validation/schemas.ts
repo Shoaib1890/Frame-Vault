@@ -6,6 +6,18 @@ export const registerSchema = z
     email: z.string().trim().email("Enter a valid email.").transform((v) => v.toLowerCase()),
     password: z.string().min(8, "Password must be at least 8 characters."),
     confirmPassword: z.string(),
+    role: z.enum(["ADMIN", "TEAM_MEMBER"]).optional().default("ADMIN"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match.",
+    path: ["confirmPassword"],
+  });
+
+export const acceptInviteSchema = z
+  .object({
+    name: z.string().trim().min(1, "Name is required."),
+    password: z.string().min(8, "Password must be at least 8 characters."),
+    confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Passwords do not match.",
@@ -22,7 +34,8 @@ export const createEventSchema = z.object({
 });
 
 export const assignMemberSchema = z.object({
-  email: z.string().trim().email().transform((v) => v.toLowerCase()),
+  email: z.string().trim().email("Enter a valid email.").transform((v) => v.toLowerCase()),
+  name: z.string().trim().max(100).optional(),
 });
 
 export const photoSelectionSchema = z.object({
@@ -31,6 +44,7 @@ export const photoSelectionSchema = z.object({
 
 export const galleryPinSchema = z.object({
   pin: z.string().regex(/^\d{6}$/, "PIN must be exactly 6 digits."),
+  publish: z.boolean().optional(),
 });
 
 export const galleryUpdateSchema = z.object({
@@ -39,6 +53,7 @@ export const galleryUpdateSchema = z.object({
     .regex(/^\d{6}$/, "PIN must be exactly 6 digits.")
     .optional(),
   photoIds: z.array(z.string().uuid()).optional(),
+  publish: z.boolean().optional(),
 });
 
 export const photoMetadataSchema = z.object({

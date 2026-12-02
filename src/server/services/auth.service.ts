@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db/prisma";
 import { Errors } from "@/lib/api/errors";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
+import { verifyTeamInviteToken } from "@/lib/auth/invite";
 import {
   createSessionToken,
   setSessionCookie,
@@ -27,6 +28,7 @@ export async function registerAdmin(input: {
   name: string;
   email: string;
   password: string;
+  role?: Role;
 }): Promise<SafeUser> {
   const existing = await prisma.user.findUnique({ where: { email: input.email } });
   if (existing) {
@@ -39,7 +41,7 @@ export async function registerAdmin(input: {
       name: input.name,
       email: input.email,
       passwordHash,
-      role: Role.ADMIN,
+      role: input.role ?? Role.ADMIN,
     },
   });
 
@@ -104,4 +106,74 @@ export async function createTeamMember(input: {
       role: Role.TEAM_MEMBER,
     },
   });
+}
+
+export async function getTeamInviteDetails(token: string) {
+  const payload = await verifyTeamInviteToken(token);
+  if (!payload) {
+    throw Errors.badRequest("This invite link is invalid or has expired.");
+  }
+
+  const [user, event] = await Promise.all([
+    prisma.user.findUnique({ where: { id: payload.userId } }),
+    prisma.event.findUnique({
+      where: { id: payload.eventId },
+      select: { id: true, name: true },
+    }),
+  ]);
+
+  if (!user || user.email !== payload.email) {
+    throw Errors.notFound("This invite is no longer valid.");
+  }
+
+  if (user.passwordHash.slice(-16) !== payload.ph) {
+    throw Errors.conflict("This invite has already been accepted. Please sign in.");
+  }
+
+  return {
+    email: user.email,
+    name: user.name,
+    eventId: event?.id ?? payload.eventId,
+    eventName: event?.name ?? "Assigned Event",
+  };
+}
+
+export async function acceptTeamInvite(
+  token: string,
+  input: { name: string; password: string },
+) {
+  const payload = await verifyTeamInviteToken(token);
+  if (!payload) {
+    throw Errors.badRequest("This invite link is invalid or has expired.");
+  }
+
+  const user = await prisma.user.findUnique({ where: { id: payload.userId } });
+  if (!user || user.email !== payload.email) {
+    throw Errors.notFound("This invite is no longer valid.");
+  }
+
+  if (user.passwordHash.slice(-16) !== payload.ph) {
+    throw Errors.conflict("This invite has already been accepted. Please sign in.");
+  }
+
+  const newPasswordHash = await hashPassword(input.password);
+  const updated = await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      name: input.name,
+      passwordHash: newPasswordHash,
+    },
+  });
+
+  const sessionToken = await createSessionToken({
+    userId: updated.id,
+    role: updated.role,
+    name: updated.name,
+  });
+  await setSessionCookie(sessionToken);
+
+  return {
+    user: toSafeUser(updated),
+    eventId: payload.eventId,
+  };
 }

@@ -1,8 +1,25 @@
+import crypto from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { Errors } from "@/lib/api/errors";
+import { hashPassword } from "@/lib/auth/password";
+import { createTeamInviteToken } from "@/lib/auth/invite";
 import { getPublicAppUrl } from "@/lib/env";
 import type { EventSummary } from "@/types";
 import { Role } from "@/generated/prisma/client";
+
+function deriveDisplayName(email: string, providedName?: string): string {
+  if (providedName?.trim()) return providedName.trim();
+  const local = email.split("@")[0] ?? "Photographer";
+  const cleaned = local
+    .replace(/[._-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "Photographer";
+  return cleaned
+    .split(" ")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
 
 function galleryStatus(gallery: { published: boolean } | null): EventSummary["galleryStatus"] {
   if (!gallery) return "none";
@@ -118,36 +135,70 @@ export async function assignTeamMember(
   eventId: string,
   adminId: string,
   email: string,
+  name?: string,
 ) {
-  await prisma.event.findFirstOrThrow({
-    where: { id: eventId, adminId },
-  }).catch(() => {
-    throw Errors.forbidden();
-  });
+  const [event, existingUser] = await Promise.all([
+    prisma.event.findFirst({
+      where: { id: eventId, adminId },
+      select: { id: true },
+    }),
+    prisma.user.findUnique({ where: { email } }),
+  ]);
 
-  const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
-    throw Errors.notFound("No team member account found with that email.");
+  if (!event) {
+    throw Errors.forbidden();
   }
-  if (user.role !== Role.TEAM_MEMBER) {
-    throw Errors.badRequest("Only team member accounts can be assigned to events.");
+
+  let user = existingUser;
+  let isNewAccount = false;
+
+  if (!user) {
+    const initialPasswordHash = await hashPassword(
+      crypto.randomBytes(24).toString("hex"),
+    );
+    user = await prisma.user.create({
+      data: {
+        name: deriveDisplayName(email, name),
+        email,
+        passwordHash: initialPasswordHash,
+        role: Role.TEAM_MEMBER,
+      },
+    });
+    isNewAccount = true;
+  } else if (user.role !== Role.TEAM_MEMBER) {
+    throw Errors.badRequest(
+      "That email belongs to a studio admin account and cannot be assigned as a photographer.",
+    );
   }
 
   const existing = await prisma.eventMember.findUnique({
     where: { eventId_userId: { eventId, userId: user.id } },
   });
   if (existing) {
-    throw Errors.conflict("This team member is already assigned to the event.");
+    throw Errors.conflict("This photographer is already assigned to the event.");
   }
 
   await prisma.eventMember.create({
     data: { eventId, userId: user.id },
   });
 
+  let invitePath: string | null = null;
+  if (isNewAccount) {
+    const token = await createTeamInviteToken({
+      userId: user.id,
+      email: user.email,
+      eventId,
+      ph: user.passwordHash.slice(-16),
+    });
+    invitePath = `/invite/${token}`;
+  }
+
   return {
     id: user.id,
     name: user.name,
     email: user.email,
+    isNewAccount,
+    invitePath,
   };
 }
 
@@ -167,6 +218,37 @@ export async function removeTeamMember(
   await prisma.eventMember.delete({
     where: { eventId_userId: { eventId, userId } },
   });
+}
+
+export async function generateMemberInvitePath(
+  eventId: string,
+  adminId: string,
+  userId: string,
+) {
+  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  if (!event || event.adminId !== adminId) throw Errors.forbidden();
+
+  const membership = await prisma.eventMember.findUnique({
+    where: { eventId_userId: { eventId, userId } },
+    include: {
+      user: { select: { id: true, email: true, passwordHash: true, role: true } },
+    },
+  });
+  if (!membership || membership.user.role !== Role.TEAM_MEMBER) {
+    throw Errors.notFound("Assigned photographer not found.");
+  }
+
+  const token = await createTeamInviteToken({
+    userId: membership.user.id,
+    email: membership.user.email,
+    eventId,
+    ph: membership.user.passwordHash.slice(-16),
+  });
+
+  return {
+    email: membership.user.email,
+    invitePath: `/invite/${token}`,
+  };
 }
 
 export async function getAdminDashboardStats(adminId: string) {

@@ -15,6 +15,7 @@ export async function POST(request: Request) {
       name: body.name,
       email: body.email,
       password: body.password,
+      role: body.role,
     });
     return createdResponse({ user });
   } catch (error) {

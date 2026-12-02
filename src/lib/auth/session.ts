@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { getEnv, isProduction } from "@/lib/env";
 import type { Role } from "@/generated/prisma/client";
 
-const AUTH_COOKIE = "trizen_session";
+const AUTH_COOKIE = "framevault_session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 
 export interface SessionPayload {

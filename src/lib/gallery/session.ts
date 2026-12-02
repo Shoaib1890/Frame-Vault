@@ -2,7 +2,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { getEnv, isProduction } from "@/lib/env";
 
-const GALLERY_COOKIE = "trizen_gallery_access";
+const GALLERY_COOKIE = "framevault_gallery_access";
 const GALLERY_SESSION_MAX_AGE = 60 * 60 * 2; // 2 hours
 
 export interface GallerySessionPayload {

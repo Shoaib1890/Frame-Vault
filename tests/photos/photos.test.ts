@@ -52,7 +52,7 @@ describe("Photo access control", () => {
         method: "POST",
         cookie,
         body: JSON.stringify({
-          publicId: `trizen/events/${event.id}/photo-1`,
+          publicId: `framevault/events/${event.id}/photo-1`,
           secureUrl: "https://res.cloudinary.com/demo/image/upload/photo-1.jpg",
           filename: "photo-1.jpg",
           mimeType: "image/jpeg",

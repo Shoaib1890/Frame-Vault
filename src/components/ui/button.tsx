@@ -6,21 +6,27 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { forwardRef } from "react";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center gap-2 rounded-lg text-sm font-medium tracking-[-0.01em] transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-900/20 focus-visible:ring-offset-2 focus-visible:ring-offset-[#faf8f5] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
   {
     variants: {
       variant: {
-        default: "bg-violet-600 text-white hover:bg-violet-700",
-        secondary: "bg-slate-100 text-slate-900 hover:bg-slate-200",
-        outline: "border border-slate-200 bg-white hover:bg-slate-50",
-        ghost: "hover:bg-slate-100",
-        destructive: "bg-red-600 text-white hover:bg-red-700",
+        default:
+          "bg-stone-900 text-stone-50 shadow-xs hover:bg-stone-800 active:scale-[0.99]",
+        accent:
+          "bg-[#9a6e3d] text-white shadow-xs hover:bg-[#845c31] active:scale-[0.99]",
+        secondary:
+          "bg-stone-100 text-stone-900 hover:bg-stone-200/80 border border-stone-200/60",
+        outline:
+          "border border-stone-200/90 bg-white text-stone-800 shadow-2xs hover:bg-stone-50 hover:border-stone-300",
+        ghost: "text-stone-600 hover:bg-stone-100 hover:text-stone-900",
+        destructive:
+          "bg-red-700 text-white shadow-xs hover:bg-red-800 active:scale-[0.99]",
       },
       size: {
         default: "h-10 px-4 py-2",
-        sm: "h-9 px-3",
-        lg: "h-11 px-6",
-        icon: "h-10 w-10",
+        sm: "h-8.5 px-3 text-xs",
+        lg: "h-11 px-6 text-sm",
+        icon: "h-9 w-9",
       },
     },
     defaultVariants: {

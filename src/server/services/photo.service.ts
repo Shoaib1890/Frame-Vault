@@ -59,6 +59,7 @@ export async function savePhotoMetadata(input: {
   publicId: string;
   mimeType: string;
   fileSize: number;
+  selected?: boolean;
 }) {
   const photo = await prisma.photo.create({
     data: {
@@ -69,11 +70,16 @@ export async function savePhotoMetadata(input: {
       storagePublicId: input.publicId,
       mimeType: input.mimeType,
       fileSize: input.fileSize,
+      selected: input.selected ?? false,
     },
     include: {
       uploadedBy: { select: { id: true, name: true, email: true } },
     },
   });
+
+  if (photo.selected) {
+    await syncGalleryPhotosForEvent(input.eventId);
+  }
 
   return toPhotoDto(photo);
 }
@@ -85,21 +91,42 @@ export async function updatePhotoSelection(
 ) {
   const photo = await prisma.photo.findUnique({
     where: { id: photoId },
-    include: { event: true },
+    select: {
+      id: true,
+      eventId: true,
+      event: {
+        select: {
+          adminId: true,
+          gallery: { select: { id: true } },
+        },
+      },
+    },
   });
 
   if (!photo) throw Errors.notFound();
   if (photo.event.adminId !== adminId) throw Errors.forbidden();
 
-  const updated = await prisma.photo.update({
-    where: { id: photoId },
-    data: { selected },
-    include: {
-      uploadedBy: { select: { id: true, name: true, email: true } },
-    },
-  });
+  const galleryId = photo.event.gallery?.id;
 
-  await syncGalleryPhotosForEvent(photo.eventId);
+  const [updated] = await Promise.all([
+    prisma.photo.update({
+      where: { id: photoId },
+      data: { selected },
+      include: {
+        uploadedBy: { select: { id: true, name: true, email: true } },
+      },
+    }),
+    galleryId
+      ? selected
+        ? prisma.galleryPhoto.createMany({
+            data: [{ galleryId, photoId }],
+            skipDuplicates: true,
+          })
+        : prisma.galleryPhoto.deleteMany({
+            where: { galleryId, photoId },
+          })
+      : Promise.resolve(),
+  ]);
 
   return toPhotoDto(updated);
 }
@@ -109,7 +136,13 @@ export async function bulkUpdateSelection(
   adminId: string,
   selected: boolean,
 ) {
-  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: {
+      adminId: true,
+      gallery: { select: { id: true } },
+    },
+  });
   if (!event || event.adminId !== adminId) throw Errors.forbidden();
 
   await prisma.photo.updateMany({
@@ -117,7 +150,15 @@ export async function bulkUpdateSelection(
     data: { selected },
   });
 
-  await syncGalleryPhotosForEvent(eventId);
+  if (event.gallery) {
+    if (!selected) {
+      await prisma.galleryPhoto.deleteMany({
+        where: { galleryId: event.gallery.id },
+      });
+    } else {
+      await syncGalleryPhotosForEvent(eventId);
+    }
+  }
 }
 
 export async function cleanupFailedUpload(publicId: string) {

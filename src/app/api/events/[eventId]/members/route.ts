@@ -4,7 +4,6 @@ import {
   createdResponse,
   handleApiError,
   parseJsonBody,
-  successResponse,
 } from "@/lib/api/response";
 import { assignMemberSchema } from "@/lib/validation/schemas";
 import { assignTeamMember } from "@/server/services/event.service";
@@ -23,7 +22,12 @@ export async function POST(request: Request, { params }: Params) {
     await requireEventOwner(eventId, session.userId);
 
     const body = await parseJsonBody(request, assignMemberSchema);
-    const member = await assignTeamMember(eventId, session.userId, body.email);
+    const member = await assignTeamMember(
+      eventId,
+      session.userId,
+      body.email,
+      body.name,
+    );
     return createdResponse({ member });
   } catch (error) {
     if (error instanceof ZodError) {

@@ -1,27 +1,25 @@
-# Demo Credentials (Submission Reference)
+# Local Demo Credentials
 
-Do not commit production secrets. Use these credentials only for demo/review environments after seeding.
+Use these seeded accounts for local development and testing after running `npm run db:seed`. Never use demo credentials in production environments.
 
-## Admin
+## Studio Admin
 
-- **Email:** `admin@trizen.demo`
+- **Email:** `admin@framevault.demo`
 - **Password:** `Admin123!`
 
-## Team Member
+## Photographer (Team Member)
 
-- **Email:** `member@trizen.demo`
+- **Email:** `member@framevault.demo`
 - **Password:** `Member123!`
 
-## Demo Gallery
+## Seeded Client Gallery
 
-After running `npm run db:seed`, the terminal prints the live slug, for example:
+Running `npm run db:seed` prints the generated gallery path in your terminal, for example:
 
-- **Gallery URL:** `http://localhost:3000/gallery/RVyhg2AsyVFu`
-- **PIN:** `482917`
+- **Gallery URL:** `http://localhost:3000/gallery/<generated-slug>`
+- **PIN:** `482917` (or the value set in `DEMO_GALLERY_PIN`)
 
-(Slug changes each time you re-seed.)
-
-Reset demo data anytime with:
+Reset local demo data anytime with:
 
 ```bash
 npm run db:seed

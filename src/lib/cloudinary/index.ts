@@ -21,7 +21,7 @@ export function getCloudinary() {
 }
 
 export function getUploadFolder(eventId: string) {
-  return `trizen/events/${eventId}`;
+  return `framevault/events/${eventId}`;
 }
 
 export function createSignedUploadParams(eventId: string) {

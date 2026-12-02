@@ -99,11 +99,14 @@ export async function getGalleryForAdmin(eventId: string, adminId: string) {
 export async function createOrUpdateGallery(
   eventId: string,
   adminId: string,
-  input: { pin?: string; photoIds?: string[] },
+  input: { pin?: string; photoIds?: string[]; publish?: boolean },
 ) {
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    include: { gallery: true },
+    include: {
+      gallery: true,
+      photos: { where: { selected: true }, select: { id: true } },
+    },
   });
   if (!event || event.adminId !== adminId) throw Errors.forbidden();
 
@@ -114,6 +117,25 @@ export async function createOrUpdateGallery(
     throw Errors.validation("A 6-digit PIN is required.");
   }
 
+  const targetPhotoIds = input.photoIds ?? event.photos.map((p) => p.id);
+  if (input.photoIds) {
+    const selectedSet = new Set(event.photos.map((p) => p.id));
+    const allValid = input.photoIds.every((id) => selectedSet.has(id));
+    if (!allValid) {
+      throw Errors.badRequest(
+        "Gallery can only include selected photos from this event.",
+      );
+    }
+  }
+
+  if (input.publish && targetPhotoIds.length === 0) {
+    throw Errors.badRequest("Select at least one photo before publishing.");
+  }
+
+  const shouldPublish = Boolean(input.publish || event.gallery?.published);
+  const publishedAt =
+    shouldPublish ? (event.gallery?.publishedAt ?? new Date()) : null;
+
   let gallery = event.gallery;
   if (!gallery) {
     gallery = await prisma.gallery.create({
@@ -121,49 +143,40 @@ export async function createOrUpdateGallery(
         eventId,
         slug: createGallerySlug(),
         pinHash: pinHash!,
+        published: shouldPublish,
+        publishedAt,
       },
     });
-  } else if (input.pin) {
+  } else if (input.pin || (input.publish && !gallery.published)) {
     gallery = await prisma.gallery.update({
       where: { id: gallery.id },
-      data: { pinHash },
-    });
-  }
-
-  if (input.photoIds) {
-    const selectedPhotos = await prisma.photo.findMany({
-      where: {
-        eventId,
-        id: { in: input.photoIds },
-        selected: true,
+      data: {
+        ...(input.pin ? { pinHash } : {}),
+        ...(input.publish && !gallery.published
+          ? { published: true, publishedAt }
+          : {}),
       },
     });
-
-    if (selectedPhotos.length !== input.photoIds.length) {
-      throw Errors.badRequest("Gallery can only include selected photos from this event.");
-    }
-
-    await prisma.$transaction([
-      prisma.galleryPhoto.deleteMany({ where: { galleryId: gallery!.id } }),
-      prisma.galleryPhoto.createMany({
-        data: input.photoIds.map((photoId) => ({
-          galleryId: gallery!.id,
-          photoId,
-        })),
-      }),
-    ]);
-  } else {
-    await syncGalleryPhotosForEvent(eventId);
   }
 
-  const updated = await prisma.gallery.findUnique({
-    where: { eventId },
-    include: { photos: true },
-  });
+  await prisma.$transaction([
+    prisma.galleryPhoto.deleteMany({ where: { galleryId: gallery.id } }),
+    ...(targetPhotoIds.length > 0
+      ? [
+          prisma.galleryPhoto.createMany({
+            data: targetPhotoIds.map((photoId) => ({
+              galleryId: gallery.id,
+              photoId,
+            })),
+          }),
+        ]
+      : []),
+  ]);
 
-  if (!updated) throw Errors.notFound();
-
-  return toGalleryDto(updated, updated.photos.length);
+  return toGalleryDto(
+    { ...gallery, photos: targetPhotoIds },
+    targetPhotoIds.length,
+  );
 }
 
 export async function publishGallery(eventId: string, adminId: string) {
@@ -215,7 +228,10 @@ export async function verifyGalleryPin(
     throw Errors.tooManyRequests();
   }
 
-  const gallery = await prisma.gallery.findUnique({ where: { slug } });
+  const gallery = await prisma.gallery.findUnique({
+    where: { slug },
+    include: { event: { select: { name: true } } },
+  });
   if (!gallery || !gallery.published) {
     throw Errors.notFound();
   }
@@ -233,11 +249,9 @@ export async function verifyGalleryPin(
   });
   await setGalleryAccessCookie(token);
 
-  const event = await prisma.event.findUnique({ where: { id: gallery.eventId } });
-
   return {
     slug: gallery.slug,
-    title: event?.name ?? "Gallery",
+    title: gallery.event?.name ?? "Gallery",
     published: gallery.published,
     verified: true,
   };

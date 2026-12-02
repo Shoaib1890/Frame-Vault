@@ -24,8 +24,8 @@ async function main() {
 
   const admin = await prisma.user.create({
     data: {
-      name: "Demo Admin",
-      email: "admin@trizen.demo",
+      name: "Elena Vance",
+      email: "admin@framevault.demo",
       passwordHash: adminPassword,
       role: Role.ADMIN,
     },
@@ -33,8 +33,8 @@ async function main() {
 
   const member = await prisma.user.create({
     data: {
-      name: "Demo Team Member",
-      email: "member@trizen.demo",
+      name: "Marcus Chen",
+      email: "member@framevault.demo",
       passwordHash: memberPassword,
       role: Role.TEAM_MEMBER,
     },
@@ -42,7 +42,7 @@ async function main() {
 
   const event = await prisma.event.create({
     data: {
-      name: "Demo Wedding Event",
+      name: "Sophia & Daniel — Autumn Estate Wedding",
       adminId: admin.id,
     },
   });
@@ -59,12 +59,12 @@ async function main() {
       data: {
         eventId: event.id,
         uploadedById: member.id,
-        filename: "demo-photo-1.jpg",
+        filename: "estate-ceremony-01.jpg",
         storageUrl:
-          "https://res.cloudinary.com/demo/image/upload/v1312461204/sample.jpg",
-        storagePublicId: "sample",
+          "https://res.cloudinary.com/demo/image/upload/samples/landscapes/nature-mountains.jpg",
+        storagePublicId: "samples/landscapes/nature-mountains",
         mimeType: "image/jpeg",
-        fileSize: 120000,
+        fileSize: 245000,
         selected: true,
       },
     }),
@@ -72,12 +72,12 @@ async function main() {
       data: {
         eventId: event.id,
         uploadedById: member.id,
-        filename: "demo-photo-2.jpg",
+        filename: "golden-hour-portrait-02.jpg",
         storageUrl:
-          "https://res.cloudinary.com/demo/image/upload/v1312461204/sample.jpg",
-        storagePublicId: "sample-2",
+          "https://res.cloudinary.com/demo/image/upload/samples/landscapes/beach-boat.jpg",
+        storagePublicId: "samples/landscapes/beach-boat",
         mimeType: "image/jpeg",
-        fileSize: 98000,
+        fileSize: 198000,
         selected: true,
       },
     }),
@@ -85,12 +85,25 @@ async function main() {
       data: {
         eventId: event.id,
         uploadedById: member.id,
-        filename: "demo-photo-3.jpg",
+        filename: "reception-details-03.jpg",
         storageUrl:
-          "https://res.cloudinary.com/demo/image/upload/v1312461204/sample.jpg",
-        storagePublicId: "sample-3",
+          "https://res.cloudinary.com/demo/image/upload/samples/food/dessert.jpg",
+        storagePublicId: "samples/food/dessert",
         mimeType: "image/jpeg",
-        fileSize: 110000,
+        fileSize: 164000,
+        selected: true,
+      },
+    }),
+    prisma.photo.create({
+      data: {
+        eventId: event.id,
+        uploadedById: member.id,
+        filename: "candid-test-frame-04.jpg",
+        storageUrl:
+          "https://res.cloudinary.com/demo/image/upload/samples/landscapes/architecture-signs.jpg",
+        storagePublicId: "samples/landscapes/architecture-signs",
+        mimeType: "image/jpeg",
+        fileSize: 152000,
         selected: false,
       },
     }),
@@ -119,8 +132,8 @@ async function main() {
   });
 
   console.log("Seed completed.");
-  console.log("Admin: admin@trizen.demo / Admin123!");
-  console.log("Team Member: member@trizen.demo / Member123!");
+  console.log("Admin: admin@framevault.demo / Admin123!");
+  console.log("Team Member: member@framevault.demo / Member123!");
   console.log(`Demo gallery: /gallery/${slug}`);
   console.log(`Demo PIN: ${demoPin}`);
 }
